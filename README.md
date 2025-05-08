@@ -1,51 +1,39 @@
-# .net9 WebJob to run on Azure App Service
+# Azure custom policy to allow both TLS 1.2 and 1.3 in Azure Function Apps.
 
-## Creating the webjob
+## Allow 2 different TLS values
+Using this works
+```
+            "existenceCondition": {
+              "anyOf": [
+                {
+                  "field": "Microsoft.Web/sites/config/minTlsVersion",
+                  "equals": "1.2"
+                },
+                {
+                  "field": "Microsoft.Web/sites/config/minTlsVersion",
+                  "equals": "1.3"
+                }
+              ]
+            },
+```
+Policy name: RequireTls_1.2_1.3_FunctionApp_DINE.json
+Tested this on Azure and works perfectly.
 
-```bat
-dotnet new console # creates new console app
-dotnet build # buisl project
-dotnet run # runs project
+## Use a parameter to input the TLS version to force
 
-#Run this to generate executable with all dlls in publish folder
-dotnet publish -c Release -o ./
-publish                                    
+Created this inside parameters section
 
-#Then create a run.cmd batch file, contents:
-@echo off
-ExecFileName.exe
-
-# put that file inside the publish folder and compress to zip
-# then upload to Azure in webJobs view
+```
+        "minTlsVersion": {
+          "type": "string",
+          "defaultValue": "1.3",
+          "metadata": {
+            "displayName": "Minimum TLS Version",
+            "description": "The minimum TLS version to be used for Function apps"
+          }
+        }
 ```
 
-## Local variables for testing
+Policy name: newPolicyParameters.json
 
-Create local.settings.json in project root
-Add any env vars inside
-```
-{
-  "IsEncrypted": false,
-  "Values": {
-    "APPINSIGHTS_CONNECTIONSTRING": "your-connection-string"
-  }
-}
-```
-
-Refer to them on code
-
-```c#
-string appInsightsConnectionString = Environment.GetEnvironmentVariable("APPINSIGHTS_CONNECTIONSTRING");
-```
-
-## Query logs in application insights
-
-```kql
-traces
-| where cloud_RoleName == "MyWebJob6"
-| project timestamp, message
-```
-
-## Quick test
-
-In this case the ai6wj.zip is already included we just need to upload this file to azure and make sure our app has the setting APPLICATIONINSIGHTS_CONNECTION_STRING
+Was not tested.

@@ -1,0 +1,61 @@
+{
+    "properties": {
+        "displayName": "Function apps should use TLS version 1.2 or newer",
+        "policyType": "Custom",
+        "mode": "Indexed",
+        "description": "Periodically, newer versions are released for TLS either due to security flaws, include additional functionality, and enhance speed. Upgrade to the latest TLS version for Function apps to take advantage of security fixes, if any, and/or new functionalities of the latest version.",
+        "metadata": {
+            "category": "App Service",
+            "createdBy": "00000000-0000-0000-0000-000000000000",
+            "createdOn": "2025-01-17T17:11:35.5587736Z",
+            "updatedBy": "00000000-0000-0000-0000-000000000000",
+            "updatedOn": "2025-01-21T19:58:40.0112672Z"
+        },
+        "parameters": {
+            "effect": {
+                "type": "String",
+                "metadata": {
+                    "displayName": "Effect",
+                    "description": "Enable or disable the execution of the policy"
+                },
+                "allowedValues": [
+                    "AuditIfNotExists",
+                    "Disabled"
+                ],
+                "defaultValue": "AuditIfNotExists"
+            }
+        },
+        "policyRule": {
+            "if": {
+                "allOf": [
+                    {
+                        "field": "type",
+                        "equals": "Microsoft.Web/sites"
+                    },
+                    {
+                        "field": "kind",
+                        "contains": "functionapp"
+                    },
+                    {
+                        "field": "kind",
+                        "notContains": "workflowapp"
+                    }
+                ]
+            },
+            "then": {
+                "effect": "[parameters('effect')]",
+                "details": {
+                    "type": "Microsoft.Web/sites/config",
+                    "name": "web",
+                    "existenceCondition": {
+                        "field": "Microsoft.Web/sites/config/minTlsVersion",
+                        "greaterOrEquals": "1.2"
+                    }
+                }
+            }
+        }
+    },
+    "id": "/providers/Microsoft.Management/managementGroups/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/policyDefinitions/00000000-0000-0000-0000-000000000000",
+    "type": "Microsoft.Authorization/policyDefinitions",
+    "name": "00000000-0000-0000-0000-000000000000"
+}
