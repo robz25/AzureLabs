@@ -1,0 +1,115 @@
+import requests
+from azure.identity import DefaultAzureCredential
+from datetime import datetime, timedelta, timezone
+
+# Azure details
+SUBSCRIPTION_ID = "fec7fd6a-c395-4e63-9a96-bfb0b6e6d193"
+RESOURCE_GROUP = "dsub016_RG-CanC-PBB-COMPUTE-DEV-133017"
+APP_SERVICE_PLAN = "d-asp-CanC-133017-dev"
+
+site_slots = []
+slot_deployments = []
+stopped_count = 0
+
+# Authenticate using Azure Default Credentials
+credential = DefaultAzureCredential()
+token = credential.get_token("https://management.azure.com/.default").token
+headers = {
+    "Authorization": f"Bearer {token}",
+    "Content-Type": "application/json"
+}
+
+
+# Azure request to get all sites inside an app service plan
+sites_url = (
+    f"https://management.azure.com/subscriptions/{SUBSCRIPTION_ID}/"
+    f"resourceGroups/{RESOURCE_GROUP}/providers/Microsoft.Web/"
+    f"serverfarms/{APP_SERVICE_PLAN}/sites?api-version=2020-12-01"
+)
+
+# Make the request
+response = requests.get(sites_url, headers=headers)
+
+# Handle response
+if response.status_code == 200:
+    sites_data = response.json()
+    for site in sites_data.get("value", []):
+        print(f"Checking site: {site.get('name')}")
+else:
+    print(f"Failed to retrieve sites. "
+          f"HTTP Status Code: {response.status_code}")
+
+
+# Request to get all slots for an Azure app service
+for site in sites_data.get("value", []):
+    # print(f"Site Name: {site.get('name')}, ID: {site.get('id')}")
+    request_url = (
+        f"https://management.azure.com/subscriptions/{SUBSCRIPTION_ID}/"
+        f"resourceGroups/{RESOURCE_GROUP}/providers/Microsoft.Web/"
+        f"sites/{site.get('name')}/slots?api-version=2024-11-01"
+    )
+    response = requests.get(request_url, headers=headers)
+    if response.status_code == 200:
+        for slot in response.json().get("value", []):
+            print(f"Checking slot: {slot.get('name')}")
+            site_slots.append(slot.get("id"))
+
+    else:
+        print(f"Failed to retrieve slots. "
+              f"HTTP Status Code: {response.status_code}")
+
+
+for slot in site_slots:
+    print(f"Getting deployments for: {slot}")
+    request_url = (
+        f"https://management.azure.com{slot}/deployments?"
+        f"api-version=2020-12-01"
+    )
+    response = requests.get(request_url, headers=headers)
+    if response.status_code == 200:
+        for deployment in response.json().get("value", []):
+            deployment_received_time = deployment.get(
+                'properties', {}
+            ).get('received_time')
+            print(f"Deployment Name: {deployment.get('name')}, "
+                  f"Received time: "
+                  f"{deployment.get('properties', {}).get('received_time')}")
+            # check if deployment_received_time is greater than 3 months
+            timestamp = datetime.fromisoformat(
+                deployment_received_time.replace("Z", "+00:00")
+            )
+            now = datetime.now(timezone.utc)
+
+            # Check if the timestamp is older than 3 months (approx. 90 days)
+            if (now - timestamp) > timedelta(days=90):
+                print(f"OLD deployment: {deployment.get('name')}")
+                slot_deployments.append({
+                    "slot_id": slot,
+                    "received_time": deployment.get(
+                        "properties", {}
+                    ).get("received_time")
+                })
+            else:
+                print(f"NEW deployment: {deployment.get('name')}")
+            break  # Assuming you want only the latest deployment for each slot
+    else:
+        print(f"Failed to retrieve deployments. "
+              f"HTTP Status Code: {response.status_code}")
+
+# stop old deployments
+for old_deployment_slot in slot_deployments:
+    print(f"Stopping old deployment: {old_deployment_slot.get('slot_id')}")
+    request_url = (
+        f"https://management.azure.com{old_deployment_slot.get('slot_id')}/"
+        f"stop?api-version=2024-11-01"
+    )
+    response = requests.post(request_url, headers=headers)
+
+    if response.status_code != 200:
+        print(f"Failed to stop deployment slot. "
+              f"{old_deployment_slot.get('slot_id')} "
+              f"HTTP Status Code: {response.status_code}")
+    else:
+        stopped_count = stopped_count + 1
+
+print(f"Stopped {stopped_count} old deployments slots.")
