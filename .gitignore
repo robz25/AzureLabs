@@ -1,0 +1,7 @@
+# .NET build output
+**/bin/
+**/obj/
+
+# Local environment secrets
+deleteEntraDevice/.env
+*.env
