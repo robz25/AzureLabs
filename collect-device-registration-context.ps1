@@ -24,6 +24,17 @@ Write-Host "Collecting dsregcmd status..."
 dsregcmd /status | Out-File (Join-Path $outputDir 'dsregcmd.txt')
 
 # ---------------------------------------------------------------------
+# DEVICE AND OS INFORMATION
+# ---------------------------------------------------------------------
+
+Write-Host "Collecting device and OS information..."
+
+Get-CimInstance Win32_OperatingSystem |
+Select-Object CSName, Caption, Version, BuildNumber |
+Format-List * |
+Out-File (Join-Path $outputDir 'DeviceAndOS.txt')
+
+# ---------------------------------------------------------------------
 # SCCM CLIENT SERVICE
 # ---------------------------------------------------------------------
 
@@ -169,6 +180,7 @@ Collection completed on: $(Get-Date)
 Files of interest for root cause analysis:
 
 - dsregcmd.txt
+- DeviceAndOS.txt
 - CcmExecService.txt
 - SCCMClient.txt
 - MachineCerts.txt
